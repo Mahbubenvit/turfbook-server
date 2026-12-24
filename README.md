@@ -2,9 +2,9 @@
 
 REST API for **TurfBook**, a turf booking app where players book hourly slots on football, cricket, basketball, tennis and badminton turfs, pay online, and turf owners approve the bookings.
 
-- **Client repo:** `<link to turf-client repo>`
-- **Live client:** `<live client URL>`
-- **Live API:** `<live server URL>`
+- **Client repo:** `https://github.com/Mahbubenvit/turfbook-client`
+- **Live client:** `https://turfbook-mahbub.vercel.app`
+- **Live API:** `https://turfbook-server-7p85.onrender.com`
 
 ## The problem
 
