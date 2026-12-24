@@ -26,7 +26,7 @@ Each role lands on its own dashboard with its own menu and data. The role is enf
 |---|---|---|
 | Admin | `admin@turf.com` | `<demo admin password>` |
 | Turf owner | `owner@turf.com` | see `scripts/seed.js` |
-| Player | register a new account, or use Google | |
+| Player | `player@turf.com` | see `scripts/seed.js` |
 
 Payments run in **Stripe test mode**. Use card `4242 4242 4242 4242`, any future expiry, any CVC. Declined card: `4000 0000 0000 0002`.
 
@@ -116,6 +116,7 @@ npm run dev              # http://localhost:5050 (or your PORT)
 | `CLIENT_URL` | Frontend origin (CORS) and Stripe return URLs |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used by `npm run create-admin` |
 | `STRIPE_SECRET_KEY` | Stripe **test** secret key (`sk_test_...`) |
+| `DEMO_LOGINS` | Optional. Set to `off` to disable the one-click demo login endpoint (`POST /api/auth/demo`) |
 
 Secrets live only in environment variables. `.env` is git-ignored.
 
