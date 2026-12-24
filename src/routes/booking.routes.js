@@ -80,6 +80,7 @@ router.post("/", verifyRole("player"), validate(createSchema), async (req, res) 
     await booking.save();
     res.status(201).json({ booking, url: session.url });
   } catch (err) {
+    console.error("Stripe checkout failed:", err.type || err.name, "-", err.message);
     await booking.deleteOne(); // payment page না হলে slot ধরে রাখি না
     throw err;
   }
@@ -160,8 +161,13 @@ router.patch("/:id/cancel", mine, async (req, res) => {
   let booking = req.booking;
   const retryRefund = booking.status === "Cancelled" && booking.paymentStatus === "paid";
   if (!retryRefund) {
-    if (!["Pending", "Paid"].includes(booking.status)) {
+    if (!["Pending", "Paid", "Approved"].includes(booking.status)) {
       return res.status(400).json({ message: `A ${booking.status} booking cannot be cancelled` });
+    }
+    // টাকা দেওয়া booking slot শুরুর আগে পর্যন্তই বাতিল (ও refund) করা যায়
+    const slotStart = new Date(`${booking.date}T${String(booking.hour).padStart(2, "0")}:00:00+06:00`);
+    if (booking.paymentStatus === "paid" && slotStart <= new Date()) {
+      return res.status(400).json({ message: "This slot has already started, so it cannot be cancelled" });
     }
     booking = await changeStatus(booking, "Cancelled");
     if (!booking) return res.status(409).json({ message: "Booking changed, please reload" });
