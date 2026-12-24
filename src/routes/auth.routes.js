@@ -17,7 +17,10 @@ const registerSchema = z.object({
   role: z.enum(["player", "owner"]).default("player"), // কেউ নিজে admin হতে পারবে না
 });
 const loginSchema = z.object({ email, password: z.string().min(1) });
-const googleSchema = z.object({ credential: z.string().min(1) });
+// ID token (credential) অথবা popup থেকে পাওয়া access token, যেকোনো একটা
+const googleSchema = z
+  .object({ credential: z.string().min(1).optional(), accessToken: z.string().min(1).optional() })
+  .refine((v) => v.credential || v.accessToken, "credential or accessToken is required");
 
 router.post("/register", validate(registerSchema), async (req, res) => {
   const { name, email, password, role } = req.body;
@@ -37,16 +40,38 @@ router.post("/login", validate(loginSchema), async (req, res) => {
   sendToken(res, user);
 });
 
+// access token সত্যি আমাদের app-এর জন্য বানানো কিনা Google-কে জিজ্ঞেস করি, তারপর profile আনি
+async function profileFromAccessToken(accessToken) {
+  const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`, {
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!info.ok) throw new Error("Google did not accept the access token");
+  const token = await info.json();
+  if (token.aud !== process.env.GOOGLE_CLIENT_ID) throw new Error("Wrong recipient: token was not issued for this app");
+  const me = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!me.ok) throw new Error("Could not read the Google profile");
+  return me.json(); // { email, email_verified, name }
+}
+
 router.post("/google", validate(googleSchema), async (req, res) => {
   let profile;
   try {
-    // frontend থেকে আসা Google token সত্যি কিনা server-এ যাচাই করি
-    const ticket = await googleClient.verifyIdToken({
-      idToken: req.body.credential,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
-    profile = ticket.getPayload();
-  } catch {
+    if (req.body.accessToken) {
+      profile = await profileFromAccessToken(req.body.accessToken);
+    } else {
+      // frontend থেকে আসা Google ID token সত্যি কিনা server-এ যাচাই করি
+      const ticket = await googleClient.verifyIdToken({
+        idToken: req.body.credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      profile = ticket.getPayload();
+    }
+  } catch (err) {
+    // কারণ শুধু server log-এ যায় (যেমন client ID মেলেনি); ব্যবহারকারী শুধু সাধারণ বার্তা দেখে
+    console.error("Google login failed:", err.message);
     return res.status(401).json({ message: "Google login failed" });
   }
   if (!profile.email_verified) return res.status(401).json({ message: "Email not verified" });
