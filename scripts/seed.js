@@ -1,4 +1,5 @@
-// নমুনা turf দিয়ে database ভরে: npm run seed
+// নমুনা account ও turf দিয়ে database ভরে: npm run seed
+// শুধু demo account বানাতে (turf না ছুঁয়ে): npm run seed -- --users-only
 // নিজের seed করা turf আগে মুছে নতুন করে বানায়, তাই বারবার চালানো যায়।
 require("dotenv").config();
 const mongoose = require("mongoose");
@@ -9,6 +10,8 @@ const Turf = require("../src/models/Turf");
 
 const OWNER_EMAIL = "owner@turf.com";
 const OWNER_PASSWORD = "Owner@12345"; // শুধু demo/test account-এর জন্য
+const PLAYER_EMAIL = "player@turf.com";
+const PLAYER_PASSWORD = "Player@12345"; // শুধু demo/test account-এর জন্য
 
 // [name, location, sport, price, open, close, players, description]
 const TURFS = [
@@ -36,6 +39,16 @@ async function main() {
     { name: "Demo Owner", password, role: "owner", isBlocked: false },
     { upsert: true, returnDocument: "after" }
   );
+  await User.findOneAndUpdate(
+    { email: PLAYER_EMAIL },
+    { name: "Demo Player", password: await bcrypt.hash(PLAYER_PASSWORD, 10), role: "player", isBlocked: false },
+    { upsert: true }
+  );
+  if (process.argv.includes("--users-only")) {
+    console.log(`Demo accounts ready: ${OWNER_EMAIL}, ${PLAYER_EMAIL}`);
+    await mongoose.disconnect();
+    return;
+  }
   await Turf.deleteMany({ owner: owner._id });
   await Turf.insertMany(
     TURFS.map(([name, location, sport, pricePerHour, openHour, closeHour, players, description]) => ({
