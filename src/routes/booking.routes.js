@@ -157,8 +157,23 @@ router.patch("/:id", mine, validate(z.object({ phone })), async (req, res) => {
   res.json({ booking: req.booking });
 });
 
+// বাতিল করে দরকার হলে refund দেয়। player ও admin দুজনেই এটা ব্যবহার করে।
+async function cancelAndRefund(booking) {
+  const retryRefund = booking.status === "Cancelled" && booking.paymentStatus === "paid";
+  if (!retryRefund) {
+    booking = await changeStatus(booking, "Cancelled");
+    if (!booking) return null; // মাঝখানে অন্য কেউ বদলে ফেলেছে
+    if (booking.paymentStatus === "unpaid" && booking.stripeSessionId) {
+      // payment page বন্ধ করি; আগেই টাকা দিয়ে ফেললে settle সেটা ফেরত দেবে
+      await stripe().checkout.sessions.expire(booking.stripeSessionId).catch(() => {});
+      booking = (await settle(booking)).booking;
+    }
+  }
+  return refund(booking);
+}
+
 router.patch("/:id/cancel", mine, async (req, res) => {
-  let booking = req.booking;
+  const booking = req.booking;
   const retryRefund = booking.status === "Cancelled" && booking.paymentStatus === "paid";
   if (!retryRefund) {
     if (!["Pending", "Paid", "Approved"].includes(booking.status)) {
@@ -169,15 +184,22 @@ router.patch("/:id/cancel", mine, async (req, res) => {
     if (booking.paymentStatus === "paid" && slotStart <= new Date()) {
       return res.status(400).json({ message: "This slot has already started, so it cannot be cancelled" });
     }
-    booking = await changeStatus(booking, "Cancelled");
-    if (!booking) return res.status(409).json({ message: "Booking changed, please reload" });
-    if (booking.paymentStatus === "unpaid" && booking.stripeSessionId) {
-      // payment page বন্ধ করি; আগেই টাকা দিয়ে ফেললে settle সেটা ফেরত দেবে
-      await stripe().checkout.sessions.expire(booking.stripeSessionId).catch(() => {});
-      booking = (await settle(booking)).booking;
-    }
   }
-  res.json({ booking: await refund(booking) });
+  const result = await cancelAndRefund(booking);
+  if (!result) return res.status(409).json({ message: "Booking changed, please reload" });
+  res.json({ booking: result });
+});
+
+// Admin: যেকোনো booking বাতিল ও refund (যেমন বিরোধ মেটাতে), সময়ের সীমা ছাড়া
+router.patch("/:id/admin-cancel", verifyRole("admin"), loadBooking, async (req, res) => {
+  const booking = req.booking;
+  const retryRefund = booking.status === "Cancelled" && booking.paymentStatus === "paid";
+  if (!retryRefund && !["Pending", "Paid", "Approved"].includes(booking.status)) {
+    return res.status(400).json({ message: `A ${booking.status} booking cannot be cancelled` });
+  }
+  const result = await cancelAndRefund(booking);
+  if (!result) return res.status(409).json({ message: "Booking changed, please reload" });
+  res.json({ booking: result });
 });
 
 // কোন status থেকে কোন status-এ যাওয়া যায়
