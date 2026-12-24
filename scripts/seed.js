@@ -10,6 +10,8 @@ const Turf = require("../src/models/Turf");
 
 const OWNER_EMAIL = "owner@turf.com";
 const OWNER_PASSWORD = "Owner@12345"; // শুধু demo/test account-এর জন্য
+const DEMO_ADMIN_EMAIL = "admin.demo@turf.com"; // আসল admin@turf.com আলাদা ও গোপন থাকে
+const DEMO_ADMIN_PASSWORD = "Admin@12345"; // শুধু demo/test account-এর জন্য
 const PLAYER_EMAIL = "player@turf.com";
 const PLAYER_PASSWORD = "Player@12345"; // শুধু demo/test account-এর জন্য
 
@@ -44,8 +46,13 @@ async function main() {
     { name: "Demo Player", password: await bcrypt.hash(PLAYER_PASSWORD, 10), role: "player", isBlocked: false },
     { upsert: true }
   );
+  await User.findOneAndUpdate(
+    { email: DEMO_ADMIN_EMAIL },
+    { name: "Demo Admin", password: await bcrypt.hash(DEMO_ADMIN_PASSWORD, 10), role: "admin", isBlocked: false },
+    { upsert: true }
+  );
   if (process.argv.includes("--users-only")) {
-    console.log(`Demo accounts ready: ${OWNER_EMAIL}, ${PLAYER_EMAIL}`);
+    console.log(`Demo accounts ready: ${OWNER_EMAIL}, ${PLAYER_EMAIL}, ${DEMO_ADMIN_EMAIL}`);
     await mongoose.disconnect();
     return;
   }

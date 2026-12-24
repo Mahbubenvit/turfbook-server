@@ -59,9 +59,9 @@ router.post("/google", validate(googleSchema), async (req, res) => {
 });
 
 // Demo login: reviewer-রা এক ক্লিকে demo account-এ ঢুকতে পারে, browser-এ কোনো password থাকে না।
-// শুধু seed করা দুটি demo account-এর জন্য। বন্ধ করতে server-এ DEMO_LOGINS=off দিন।
-const DEMO_EMAILS = { owner: "owner@turf.com", player: "player@turf.com" };
-router.post("/demo", validate(z.object({ role: z.enum(["owner", "player"]) })), async (req, res) => {
+// শুধু seed করা তিনটি demo account-এর জন্য। বন্ধ করতে server-এ DEMO_LOGINS=off দিন।
+const DEMO_EMAILS = { owner: "owner@turf.com", player: "player@turf.com", admin: "admin.demo@turf.com" };
+router.post("/demo", validate(z.object({ role: z.enum(["owner", "player", "admin"]) })), async (req, res) => {
   if (process.env.DEMO_LOGINS === "off") return res.status(404).json({ message: "Demo login is turned off" });
   const user = await User.findOne({ email: DEMO_EMAILS[req.body.role] });
   if (!user) return res.status(404).json({ message: "Demo account not found. Run npm run seed -- --users-only" });
